@@ -6,6 +6,8 @@
 **Тема:** розгортання WordPress веб-аплікації із використанням Docker Compose
 на двох машинах — Ubuntu і Windows — з'єднаних мережею.
 
+📄 **Звіт:** [docs/RGR_OS_Drapak.pdf](docs/RGR_OS_Drapak.pdf)
+
 ## Склад стеку
 
 | Сервіс | Образ | Призначення |
@@ -26,10 +28,13 @@ wordpress-drapak/
 ├── .gitignore            # .env і приватний ключ nginx-conf/certs/*.key
 ├── .dockerignore
 ├── .gitattributes        # LF у репозиторії (файли редагувалися і в Windows, і в Linux)
-└── nginx-conf/
-    ├── nginx.conf
-    └── certs/
-        └── oleh-drapak.crt   # самопідписаний сертифікат (ключ .key лишається локально)
+├── nginx-conf/
+│   ├── nginx.conf
+│   └── certs/
+│       └── oleh-drapak.crt   # самопідписаний сертифікат (ключ .key лишається локально)
+└── docs/
+    ├── RGR_OS_Drapak.pdf     # звіт
+    └── img/                  # скріншоти для README
 ```
 
 ## Запуск
@@ -51,7 +56,8 @@ wordpress-drapak/
 5. Відкрити `https://oleh-drapak.local`, підтвердити перехід попри самопідписаний сертифікат
    і пройти встановлення WordPress.
 
-Перевірка: `docker compose ps`, `docker compose logs <сервіс>`; зупинка — `docker compose down`.
+Перевірка: `docker compose ps`, `docker compose logs <сервіс>`; зупинка — `docker compose down`
+(томи з даними залишаються; `down -v` видаляє і їх).
 
 ## Де розгорнуто
 
@@ -61,7 +67,53 @@ wordpress-drapak/
 | Docker | Docker Engine 29.1.3 (`docker.io`) + Docker Compose 2.40.3 (`docker-compose-v2`) | Docker Desktop 4.102.0 (бекенд WSL 2): Engine 29.10.1, Compose 5.8.1 |
 | Адреса в мережі host-only | 192.168.56.21 | 192.168.56.1 |
 | `docker compose up -d` разом із завантаженням образів | ≈ 59 с | ≈ 50 с |
+| Перша ініціалізація MySQL | ≈ 15 хв (2 vCPU, VirtualBox поверх Hyper-V) | ≈ 26 с |
 
 Windows-частину виконано на фізичному ПК: VirtualBox на цьому ПК працює поверх Hyper-V
 (увімкнено захист VBS), тому вкладена віртуалізація, потрібна Docker Desktop (WSL 2),
 у віртуальній машині Windows недоступна.
+
+## Скріншоти
+
+### Ubuntu 24.04 (ВМ)
+
+![docker compose up -d в Ubuntu](docs/img/ubuntu-compose-up.png)
+
+![docker compose ps і журнали в Ubuntu](docs/img/ubuntu-ps-logs.png)
+
+### Windows 11 (Docker Desktop, WSL 2)
+
+![Версії WSL, Docker і Docker Compose у Windows](docs/img/windows-docker-versions.png)
+
+![docker-compose ps і журнали у Windows](docs/img/windows-ps-logs.png)
+
+### Мережа host-only
+
+Windows → Ubuntu: ping, TCP 443 і HTTPS-запит до сайту у ВМ.
+
+![Перевірка мережі з Windows](docs/img/network-from-windows.png)
+
+Ubuntu → Windows: ping проходить, HTTPS блокує брандмауер Windows (правило «Docker Desktop Backend», профіль Public).
+
+![Перевірка мережі з Ubuntu](docs/img/network-from-ubuntu.png)
+
+### Власні сторінки WordPress
+
+| Ubuntu (відкрито з браузера ПК через мережу) | Windows |
+|---|---|
+| ![Сайт на Ubuntu](docs/img/site-ubuntu.png) | ![Сайт на Windows](docs/img/site-windows.png) |
+
+![Редактор блоків зі сторінкою](docs/img/editor-ubuntu.png)
+
+### Дані в MySQL і томах
+
+![Сторінка в базі MySQL (Ubuntu)](docs/img/ubuntu-mysql.png)
+
+![docker-compose down / up -d — дані зберігаються в томах (Windows)](docs/img/windows-down-up.png)
+
+## Відмінності між машинами (коротко)
+
+- Конфігурація (`docker-compose.yml`, `nginx.conf`, `.env`) однакова й працює без змін: в обох випадках виконуються ті самі Linux-контейнери.
+- Ubuntu: Docker працює просто на ядрі ОС; Compose доставляється окремим пакетом; `openssl`, `time`, `chmod` — вбудовані; `/etc/hosts` керує cloud-init.
+- Windows: контейнери працюють у службовій ВМ WSL 2; Docker Desktop важкий в установленні (≈ 1 ГБ інсталяторів, права адміністратора), але містить Compose; немає OpenSSL; `hosts` змінюється лише адміністратором; PowerShell 5.1 пише BOM і CRLF.
+- Мережа: в Ubuntu Docker відкриває порти правилами DNAT в обхід ufw; у Windows брандмауер за замовчуванням блокує вхідні з'єднання до Docker Desktop з інших машин.
